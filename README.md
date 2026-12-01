@@ -1,141 +1,103 @@
-# BitDogLab_Project
-Monitoramento e Otimização Inteligente do Consumo de Energia Residencial
+# Monitor de consumo de energia com BitDogLab
 
+[![firmware](https://github.com/MandyFreire/BitDogLab_Project/actions/workflows/firmware.yml/badge.svg)](https://github.com/MandyFreire/BitDogLab_Project/actions/workflows/firmware.yml)
 
-1. Escopo do Projeto
-   
-1.1. Apresentação do Projeto
+Firmware em C para a placa educacional **BitDogLab** (Raspberry Pi Pico W) que mede corrente elétrica, estima a
+potência e envia os dados pela internet para um painel no **ThingSpeak**, a cada 20 segundos.
 
-Este projeto visa desenvolver um sistema inteligente para monitoramento e otimização do consumo de energia em residências e escritórios. Utilizando sensores de corrente não invasivos (CT clamp ) e a placa BitDogLab,  o sistema coleta dados em tempo real, permitindo a análise detalhada dos padrões de consumo e sugerindo melhorias para a economia de energia.
+## Como funciona
 
-1.2. Título do Projeto
+```
+ sensor de corrente  ──►  BitDogLab (Pico W)  ──Wi-Fi / HTTP──►  ThingSpeak  ──►  gráficos no navegador
+ (ou potenciômetro)       lê o ADC, calcula                      field1 = corrente [A]
+                          corrente e potência                    field2 = potência aparente [VA]
+```
 
-Monitoramento Inteligente de Energia com BitDogLab
+O firmware tem dois modos de medição, escolhidos em `firmware/main.c`:
 
-1.3. Objetivos do Projeto
+| `MODO_SIMULACAO` | Entrada no GPIO26 (ADC0) | Para quê |
+|---|---|---|
+| `1` (padrão) | potenciômetro ou eixo do joystick da BitDogLab | testar a cadeia inteira sem tocar na rede elétrica; a posição vira uma corrente de 0 a 5 A |
+| `0` | sensor de corrente não invasivo tipo SCT-013, com saída em tensão e polarizado em meia escala | medir de verdade; o firmware calcula o valor eficaz (RMS) em cerca de 6 ciclos de 60 Hz |
 
-•	Objetivo Geral: Desenvolver um sistema de monitoramento energético para analisar e otimizar o consumo elétrico de ambientes residenciais e comerciais.
-•	Objetivos Específicos: 
-o	Medir e exibir o consumo de energia em tempo real;
-o	Enviar alertas sobre consumo elevado;
-o	Integrar com dispositivos IoT para automação e controle remoto;
-o	Implementar um dashboard para visualização dos dados.
+A potência aparente é estimada como corrente × tensão nominal (127 V, ajustável em `TENSAO_REDE_V`). Sem medir a
+tensão, não dá para calcular potência ativa nem fator de potência.
 
-1.4. Descrição do Funcionamento
+## O que está implementado e o que não está
 
-O sistema capta os dados de consumo através dos sensores de corrente conectados à BitDogLab. Os dados são processados e enviados via Wi-Fi para um servidor na nuvem (ThingSpeak ). Um dashboard exibe gráficos e informações detalhadas sobre o consumo, permitindo a análise e controle remoto dos dispositivos elétricos.
+| Item | Situação |
+|---|---|
+| Leitura do ADC, modo simulação | implementado |
+| Cálculo de RMS para sensor SCT-013 | implementado, **não testado com sensor físico** |
+| Wi-Fi do Pico W com reconexão automática | implementado |
+| Envio ao ThingSpeak por HTTP, respeitando o limite de 15 s da conta gratuita | implementado |
+| LED da placa piscando a cada envio | implementado |
+| Compilação automática no GitHub (gera o `.uf2`) | implementado |
+| Alertas de consumo elevado, MQTT, aprendizado de máquina | **planejado**, ver [escopo original](docs/escopo-original.md) |
 
-1.5. Justificativa
+## Montagem
 
-A crescente demanda por eficiência energética torna essencial o uso de soluções inteligentes para o controle do consumo elétrico. Este projeto permite que usuários monitorem e otimizem seu consumo, reduzindo custos e impactos ambientais.
+**Modo simulação:** ligue um potenciômetro de 10 kΩ entre 3V3 e GND, com o cursor no GPIO26. Na BitDogLab, um dos
+eixos do joystick já está ligado nesse pino.
 
-1.6. Originalidade
+**Modo sensor (SCT-013 com saída em tensão, ex.: SCT-013-030):** o sensor precisa de um divisor resistivo que
+polarize a saída em 1,65 V (meia escala do ADC), com um capacitor de desacoplamento. Ajuste `SCT_AMPERE_POR_VOLT`
+ao modelo do sensor. Use apenas sensores de **núcleo aberto, que abraçam o fio sem contato elétrico**; nunca ligue
+nada diretamente à rede de 127/220 V.
 
-Este projeto diferencia-se por integrar sensores não invasivos com análise de consumo em tempo real, automação IoT e aprendizado de máquina para previsão de desperdícios, algo pouco explorado em soluções acessíveis para residências.
- 
-2. Especificação do Hardware
+Esquemático usado nos testes no simulador Wokwi (potenciômetro no lugar do sensor):
 
-2.1. Diagrama em Bloco
+![esquemático de teste](https://github.com/user-attachments/assets/ddd0c737-7816-40a5-87a9-9d42c947729a)
 
- ![image](https://github.com/user-attachments/assets/51c73e50-d43f-4ebf-8003-237e0df6eb75)
+## Como compilar e gravar
 
-2.2. Função de Cada Bloco
+Pré-requisitos: [Pico SDK](https://github.com/raspberrypi/pico-sdk) 2.x, CMake e o compilador `arm-none-eabi-gcc`.
+O jeito mais simples no Windows é a extensão **Raspberry Pi Pico** do VS Code, que instala tudo.
 
-•	Sensor de Corrente (CT Clamp): Captura a corrente elétrica do circuito monitorado.
+1. Copie `firmware/secrets.example.h` para `firmware/secrets.h` e preencha a rede Wi-Fi e a **Write API Key** do seu
+   canal no ThingSpeak. O `secrets.h` está no `.gitignore` e não vai para o GitHub.
+2. Compile:
+   ```bash
+   cd firmware
+   cmake -S . -B build        # com a variável PICO_SDK_PATH apontando para o SDK
+   cmake --build build
+   ```
+3. Segure o botão **BOOTSEL** da Pico W, ligue o cabo USB e arraste `build/monitor_energia.uf2` para o drive que aparece.
+4. Abra um monitor serial (115200) para acompanhar as leituras e a resposta do ThingSpeak.
 
-•	BitDogLab: Processa os dados e transmite via Wi-Fi.
+Se não quiser instalar nada, baixe o `.uf2` pronto na aba **Actions** do repositório. Ele vem compilado com as
+credenciais de exemplo, então serve só para conferir que grava; para enviar dados, compile com o seu `secrets.h`.
 
-•	Servidor Cloud: Armazena e processa os dados coletados.
+## Configurar o ThingSpeak
 
-•	Dashboard: Exibe informações e alertas para o usuário.
+1. Crie uma conta gratuita e um canal com dois campos: **Corrente (A)** e **Potência aparente (VA)**.
+2. Em **API Keys**, copie a **Write API Key** para o `secrets.h`.
+3. A conta gratuita aceita no máximo uma escrita a cada 15 s. O firmware envia a cada 20 s.
 
-2.3. Configuração dos Blocos
+## Estrutura
 
-Cada sensor será calibrado para fornecer medições precisas. A BitDogLab será configurada para capturar os dados a cada 10 segundos e transmiti-los para a nuvem.
+```
+firmware/
+  main.c               medição, Wi-Fi e envio ao ThingSpeak
+  secrets.example.h    modelo do arquivo de credenciais
+  lwipopts.h           configuração da pilha TCP/IP (lwIP)
+  CMakeLists.txt       projeto para o Pico SDK
+docs/escopo-original.md  proposta inicial do projeto, com objetivos e testes planejados
+```
 
-2.4. Descrição da Pinagem Usada
+## Histórico
 
-•	Entrada ADC: Sensor de corrente ligado ao pino analógico da BitDogLab.
-•	Wi-Fi: Configurado para conexão com o servidor MQTT.
-Obs. Para fins de testes, ao invés do sensor de corrente, foi utilizado um potenciômetro para variação.
+- **dez/2026:** firmware refeito. A versão anterior estava configurada para outra placa (ESP32-S3), chamava funções de
+  Wi-Fi que não existem no Pico SDK, não compilava e enviava dados a cada 100 ms, bem abaixo do limite do ThingSpeak.
+  A chave de API, que estava escrita no código, foi removida; as credenciais agora ficam fora do Git.
+- **2025:** primeira versão e proposta do projeto.
 
-2.5. Circuito Completo do Hardware
+## Referências
 
-Para fins de testes, o hardware preliminar é simulado na plataforma wooki e o sensor utilizado é um potenciômetro. Segue esquemático de teste:
+- [BitDogLab](https://github.com/Fruett/BitDogLab), projeto aberto da Unicamp.
+- [Pico SDK](https://github.com/raspberrypi/pico-sdk) e exemplos de Wi-Fi em [pico-examples](https://github.com/raspberrypi/pico-examples).
+- [ThingSpeak: limites da conta gratuita](https://thingspeak.mathworks.com/pages/license_faq).
 
-![image](https://github.com/user-attachments/assets/ddd0c737-7816-40a5-87a9-9d42c947729a)
+## Autora
 
-3. Testes e Validação
-   
-3.1. Teste de Precisão
-
-Procedimento: Comparar os valores medidos pelo sistema com um medidor comercial certificado ao longo de 24 horas.
-Resultado Esperado: Diferença máxima de 5% entre as medições.
-
-3.2. Teste de Latência
-
-Procedimento: Avaliar o tempo entre a captação dos dados e sua exibição no dashboard.
-Resultado Esperado: Tempo máximo de 2 segundos para transmissão e exibição dos dados.
-
-3.3. Teste de Consumo Energético
-
-Procedimento: Medir o consumo da BitDogLab e seus sensores durante 24 horas de funcionamento.
-Resultado Esperado: Consumo inferior a 5W para minimizar impacto na conta de energia.
-
-3.4. Teste de Segurança Wi-Fi
-
-Procedimento: Verificar se os dados transmitidos estão criptografados usando ferramentas de análise de pacotes.
-Resultado Esperado: Confirmação da transmissão de dados segura (criptografia WPA2 ou superior).
- 
-
-4. Execução do Projeto
-
-4.1. Metodologia
-
-•	Pesquisa sobre monitoramento de energia;
-
-•	Escolha do hardware adequado;
-
-•	Desenvolvimento da programação;
-
-•	Implementação e testes.
-
-4.2. Testes de Validação
-
-Os testes descritos na seção anterior serão aplicados para garantir o funcionamento correto do sistema.
-
-4.3. Discussão dos Resultados
-
-Análise dos testes realizados e identificação de melhorias futuras.
-
-4.3.1 Aprimoramento da Precisão das Medições
-
-A adoção de sensores de corrente de maior precisão, bem como a implementação de algoritmos de calibração automática, pode melhorar significativamente a confiabilidade dos dados coletados. Métodos de filtragem digital, como Média Móvel ou Filtro Kalman, podem ser aplicados para minimizar interferências e ruídos nos sinais captados.
-
-4.3.2 Avanços na Comunicação e Conectividade
-
-A substituição do protocolo HTTP pelo MQTT pode reduzir o consumo de banda e aumentar a eficiência do envio de dados. Adicionalmente, a implementação de comunicação local via Bluetooth ou LoRa ampliaria a aplicabilidade do sistema para ambientes sem conectividade Wi-Fi.
-
-4.3.3 Evolução do Dashboard e Interface do Usuário
-
-A criação de um dashboard personalizado, em substituição ao ThingSpeak, pode fornecer uma experiência mais interativa e informativa ao usuário. Além disso, a integração com assistentes virtuais, como Alexa e Google Assistant, permitiria a consulta por voz das informações de consumo energético.
-
-4.3.4 Implementação de Inteligência Artificial
-
-O uso de aprendizado de máquina possibilitaria a identificação de padrões de consumo e a detecção de anomalias, permitindo sugestões personalizadas para economia de energia. Técnicas como NILM (Non-Intrusive Load Monitoring) poderiam ser utilizadas para identificar quais aparelhos estão consumindo mais energia sem a necessidade de sensores adicionais.
-
-4.3.5 Expansão para Novas Aplicações
-
-A integração do sistema com fontes de energia renovável, como painéis solares, permitiria o monitoramento tanto do consumo quanto da geração de energia. Além disso, sua aplicação pode ser estendida para ambientes industriais, auxiliando no gerenciamento energético de grandes instalações.
-
-5. Referências
-
-•	Normas ABNT NBR 5410:2004 e ISO 50001:2018.
-
-•	Documentação da BitDogLab.
-
-•	CT Clamp Current Sensor — ESPHome
-
-•	BitDogLab
-
-•	IoT Analytics - ThingSpeak Internet of Things
+Amanda Freire · [LinkedIn](https://www.linkedin.com/in/amandafreireengineer)
