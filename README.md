@@ -51,7 +51,7 @@ Esquemático usado nos testes no simulador Wokwi (potenciômetro no lugar do sen
 
 ## Como compilar e gravar
 
-Pré-requisitos: [Pico SDK](https://github.com/raspberrypi/pico-sdk) 2.x, CMake e o compilador `arm-none-eabi-gcc`.
+Pré-requisitos: [Pico SDK](https://github.com/raspberrypi/pico-sdk) 2.3 ou mais novo, CMake e o compilador `arm-none-eabi-gcc`.
 O jeito mais simples no Windows é a extensão **Raspberry Pi Pico** do VS Code, que instala tudo.
 
 1. Copie `firmware/secrets.example.h` para `firmware/secrets.h` e preencha a rede Wi-Fi e a **Write API Key** do seu
