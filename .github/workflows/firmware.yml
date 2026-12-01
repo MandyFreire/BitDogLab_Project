@@ -1,0 +1,33 @@
+name: firmware
+
+# Compila o firmware a cada alteração e guarda o .uf2 pronto para gravar na placa.
+on:
+  push:
+  pull_request:
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Ferramentas
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib cmake ninja-build
+
+      - name: Pico SDK
+        run: |
+          git clone --depth 1 --branch 2.1.1 https://github.com/raspberrypi/pico-sdk.git "$HOME/pico-sdk"
+          git -C "$HOME/pico-sdk" submodule update --init --depth 1 lib/cyw43-driver lib/lwip lib/mbedtls
+          echo "PICO_SDK_PATH=$HOME/pico-sdk" >> "$GITHUB_ENV"
+
+      - name: Compilar
+        working-directory: firmware
+        run: |
+          cp secrets.example.h secrets.h
+          cmake -S . -B build -G Ninja
+          cmake --build build
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: monitor_energia-uf2
+          path: firmware/build/monitor_energia.uf2
