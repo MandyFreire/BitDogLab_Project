@@ -16,7 +16,7 @@ jobs:
 
       - name: Pico SDK
         run: |
-          git clone --depth 1 --branch 2.1.1 https://github.com/raspberrypi/pico-sdk.git "$HOME/pico-sdk"
+          git clone --depth 1 --branch 2.3.1 https://github.com/raspberrypi/pico-sdk.git "$HOME/pico-sdk"
           git -C "$HOME/pico-sdk" submodule update --init --depth 1 lib/cyw43-driver lib/lwip lib/mbedtls
           echo "PICO_SDK_PATH=$HOME/pico-sdk" >> "$GITHUB_ENV"
 
