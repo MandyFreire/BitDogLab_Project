@@ -1,5 +1,7 @@
 # Monitor de consumo de energia com BitDogLab
 
+**Primeira vez por aqui?** Comece pelo [COMECE_AQUI.md](COMECE_AQUI.md). Em 15 minutos, com a placa e um cabo USB, você grava o firmware pronto e vê as leituras na tela.
+
 [![firmware](https://github.com/MandyFreire/BitDogLab_Project/actions/workflows/firmware.yml/badge.svg)](https://github.com/MandyFreire/BitDogLab_Project/actions/workflows/firmware.yml)
 
 Firmware em C para a placa educacional **BitDogLab** (Raspberry Pi Pico W) que mede corrente elétrica, estima a
